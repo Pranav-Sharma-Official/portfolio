@@ -352,7 +352,7 @@ function GitHubCard() {
 function LinkedInCard() {
   // LinkedIn has no public API — update this number manually
   // Go to your LinkedIn profile → followers count
-  const FOLLOWER_COUNT = "8.8k+"; // ← update this manually
+  const FOLLOWER_COUNT = "8.9k+"; // ← update this manually
 
   return (
     <StatCard
