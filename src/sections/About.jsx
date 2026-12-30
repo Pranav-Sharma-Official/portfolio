@@ -63,10 +63,31 @@ function NowPlayingWidget() {
   };
 
   useEffect(() => {
-    fetchNowPlaying();
-    const id = setInterval(fetchNowPlaying, 30000);
-    return () => clearInterval(id);
-  }, []);
+  let fetching = false;
+
+  const refresh = async () => {
+    if (document.hidden || fetching) return;
+
+    fetching = true;
+
+    try {
+      await fetchNowPlaying();
+    } finally {
+      fetching = false;
+    }
+  };
+
+  refresh();
+
+  const id = setInterval(refresh, 5000);
+
+  document.addEventListener("visibilitychange", refresh);
+
+  return () => {
+    clearInterval(id);
+    document.removeEventListener("visibilitychange", refresh);
+  };
+}, []);
 
   return (
     <StatCard
