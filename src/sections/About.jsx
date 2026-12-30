@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useState, useEffect, useRef } from "react";
 import p from "../assets/p.png";
-import { FaLinkedin, FaClock, FaStar, FaUsers } from "react-icons/fa";
+import { FaLinkedin, FaClock, FaStar, FaUsers, FaGithub, FaCodeBranch } from "react-icons/fa";
 import { FaMusic } from "react-icons/fa";
 
 // ─── Live IST Clock ──────────────────────────────────────────────────────────
@@ -147,69 +147,77 @@ function NowPlayingWidget() {
   );
 }
 
-// ─── Preply Tutor Rating ─────────────────────────────────────────────────────
-function PreplyCard() {
-  const metrics = [
-    { label: "Reassurance", score: 4.7 },
-    { label: "Clarity", score: 4.3 },
-    { label: "Progress", score: 4.3 },
-    { label: "Preparation", score: 4.1 },
-  ];
-  const overall = 4.3;
+// ─── GitHub Live Stats ──────────────────────────
+function GitHubCard() {
+  const [stats, setStats] = useState(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const loadStats = async () => {
+      try {
+        const res = await fetch("/api/github-stats");
+
+        if (!res.ok) throw new Error();
+
+        const data = await res.json();
+
+        setStats(data);
+        setError(false);
+      } catch {
+        setError(true);
+      }
+    };
+
+    loadStats();
+
+    const id = setInterval(loadStats, 3600000);
+
+    return () => clearInterval(id);
+  }, []);
 
   return (
     <StatCard
-      icon={
-        <img
-          src="https://cdn-1.webcatalog.io/catalog/preply/preply-icon-filled-256.png?v=1779064504690"
-          alt="Preply"
-          className="w-4 h-4 rounded-sm"
-        />
-      }
-      title="Preply Super Tutor"
-      href="https://preply.com/en/tutor/5555978"
+      icon={<FaGithub size={18} className="text-white" />}
+      title="GitHub"
+      href="https://github.com/Pranav-Sharma-Official"
     >
-      {/* Overall stars */}
-      <div className="flex items-center gap-2">
-        <div className="flex gap-0.5">
-          {[1, 2, 3, 4, 5].map((s) => (
-            <FaStar
-              key={s}
-              size={12}
-              className={
-                s <= Math.round(overall) ? "text-yellow-400" : "text-gray-600"
-              }
-            />
-          ))}
-        </div>
-        <span className="text-white font-bold text-sm">
-          {overall.toFixed(1)}
-        </span>
-        <span className="text-gray-500 text-xs">/ 5.0</span>
-      </div>
+      {stats ? (
+        <>
+          <div className="grid grid-cols-3 gap-2 py-2">
 
-      {/* Individual metrics */}
-      <div className="flex flex-col gap-1.5 w-full mt-1">
-        {metrics.map(({ label, score }) => (
-          <div key={label} className="flex items-center gap-2">
-            <span className="text-[10px] text-gray-500 w-24 shrink-0">
-              {label}
-            </span>
-            <div className="flex-1 h-1 rounded-full bg-white/10">
-              <div
-                className="h-1 rounded-full transition-all duration-700"
-                style={{
-                  width: `${(score / 5) * 100}%`,
-                  background: "linear-gradient(90deg, #1CD8D2, #00bf8f)",
-                }}
-              />
-            </div>
-            <span className="text-[10px] text-gray-400 w-6 text-right shrink-0">
-              {score}
+            <Metric
+              icon={<FaCodeBranch className="text-[#1CD8D2]" />}
+              label="Repos"
+              value={stats.repos}
+            />
+
+            <Metric
+              icon={<FaStar className="text-yellow-400" />}
+              label="Stars"
+              value={stats.stars}
+            />
+
+            <Metric
+              icon={<FaUsers className="text-purple-400" />}
+              label="Followers"
+              value={stats.followers}
+            />
+
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+
+            <span className="text-[10px] text-gray-500">
+              @Pranav-Sharma-Official
             </span>
           </div>
-        ))}
-      </div>
+        </>
+      ) : (
+        <p className="text-xs text-gray-500">
+          {error ? "Stats unavailable" : "Fetching..."}
+        </p>
+      )}
     </StatCard>
   );
 }
@@ -430,7 +438,7 @@ export default function About() {
 
           <NowPlayingWidget />
           <LinkedInCard />
-          <PreplyCard />
+          <GitHubCard />
           <LiveClock />
         </motion.div>
       </div>
