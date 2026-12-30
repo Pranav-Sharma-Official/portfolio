@@ -147,6 +147,130 @@ function NowPlayingWidget() {
   );
 }
 
+// ─── GitHub Contribution Heatmap ──────────────────
+function GitHubHeatmap() {
+  const [days, setDays] = useState([]);
+
+  const colors = [
+    "#161f20",
+    "#064e46",
+    "#008f72",
+    "#00bf8f",
+    "#1CD8D2",
+  ];
+
+  useEffect(() => {
+    const fetchContributions = async () => {
+      try {
+        const res = await fetch(
+          "https://github-contributions-api.jogruber.de/v4/Pranav-Sharma-Official?y=last"
+        );
+
+        if (!res.ok) throw new Error("Heatmap unavailable");
+
+        const data = await res.json();
+
+        const contributions = data.contributions;
+
+        if (!contributions?.length) return;
+
+        const lastDate = new Date(
+          contributions.at(-1).date
+        );
+
+        const length = 25 * 7 + lastDate.getUTCDay() + 1;
+
+        setDays(contributions.slice(-length));
+
+      } catch (error) {
+        console.error("Heatmap error:", error);
+      }
+    };
+
+    fetchContributions();
+
+    const id = setInterval(fetchContributions, 3600000);
+
+    return () => clearInterval(id);
+  }, []);
+
+  if (!days.length) return null;
+
+  const total = days.reduce(
+    (sum, day) => sum + day.count,
+    0
+  );
+
+  return (
+    <div className="mt-2 pt-3 border-t border-white/10">
+
+      {/* Header */}
+      <div className="flex justify-between items-center mb-3">
+
+        <span className="text-[10px] text-gray-400">
+          <span className="text-[#1CD8D2] font-semibold">
+            {total.toLocaleString()}
+          </span>{" "}
+          contributions
+        </span>
+
+        <span className="text-[10px] text-gray-500">
+          Last 26 weeks
+        </span>
+
+      </div>
+
+      {/* Contribution grid */}
+      <div
+        className="grid gap-[3px] w-full"
+        style={{
+          gridTemplateRows: "repeat(7, auto)",
+          gridTemplateColumns: "repeat(26, minmax(0, 1fr))",
+          gridAutoFlow: "column",
+        }}
+      >
+        {days.map((day) => (
+          <div
+            key={day.date}
+            title={`${day.count} contributions on ${day.date}`}
+            className="aspect-square rounded-[2px]
+              transition-transform duration-200
+              hover:scale-150 hover:z-10"
+            style={{
+              backgroundColor: colors[day.level],
+              boxShadow:
+                day.level === 4
+                  ? "0 0 5px rgba(28,216,210,0.4)"
+                  : "none",
+            }}
+          />
+        ))}
+      </div>
+
+      {/* Colour legend */}
+      <div className="flex items-center justify-end gap-1 mt-2">
+
+        <span className="text-[9px] text-gray-500 mr-1">
+          Less
+        </span>
+
+        {colors.map((color) => (
+          <span
+            key={color}
+            className="w-2 h-2 rounded-[2px]"
+            style={{ backgroundColor: color }}
+          />
+        ))}
+
+        <span className="text-[9px] text-gray-500 ml-1">
+          More
+        </span>
+
+      </div>
+    </div>
+  );
+}
+
 // ─── GitHub Live Stats ──────────────────────────
 function GitHubCard() {
   const [stats, setStats] = useState(null);
@@ -205,6 +329,8 @@ function GitHubCard() {
 
           </div>
 
+          <GitHubHeatmap />
+          
           <div className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
 
