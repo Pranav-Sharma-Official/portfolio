@@ -50,7 +50,7 @@ export default async function handler(req, res) {
 
     res.setHeader(
       "Cache-Control",
-      "public, max-age=0, s-maxage=3"
+      "public, max-age=0, s-maxage=15"
     );
 
     if (!track) {
