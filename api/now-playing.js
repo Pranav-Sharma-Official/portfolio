@@ -1,61 +1,107 @@
 /**
  * Vercel Serverless Function — /api/now-playing
- * Uses Last.fm API (completely free, no Premium needed).
- *
- * Setup (5 minutes):
- * 1. Create a free Last.fm account at https://www.last.fm
- * 2. Get a free API key at https://www.last.fm/api/account/create
- * 3. Connect your music app to Last.fm scrobbling:
- *    - Spotify: last.fm/settings/applications → "Connect Spotify"
- *    - YouTube Music: use "Last.fm Scrobbler" Chrome extension
- * 4. Add to Vercel → Settings → Environment Variables:
- *    LASTFM_API_KEY   = your_api_key
- *    LASTFM_USERNAME  = your_lastfm_username
+ * Powered by ListenBrainz
  */
 
-const LASTFM_BASE = "https://ws.audioscrobbler.com/2.0/";
+const BASE_URL = "https://api.listenbrainz.org/1/user";
+
+const headers = {
+  "User-Agent":
+    "PranavPortfolio/1.0 (https://github.com/Pranav-Sharma-Official)",
+  Accept: "application/json",
+};
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  const username = process.env.LISTENBRAINZ_USERNAME?.trim();
 
-  const { LASTFM_API_KEY, LASTFM_USERNAME } = process.env;
+  res.setHeader("Cache-Control", "no-store");
 
-  if (!LASTFM_API_KEY || !LASTFM_USERNAME) {
-    return res.status(200).json({ isPlaying: false, configured: false });
+  if (!username) {
+    return res.status(200).json({
+      isPlaying: false,
+      configured: false,
+    });
+  }
+
+  const user = encodeURIComponent(username);
+  const signal = AbortSignal.timeout(8000);
+
+  async function getTrack(endpoint) {
+    const response = await fetch(
+      `${BASE_URL}/${user}/${endpoint}`,
+      { headers, signal }
+    );
+
+    if (!response.ok) {
+      throw new Error(`ListenBrainz HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    return data.payload?.listens?.[0]?.track_metadata ?? null;
   }
 
   try {
-    const url = `${LASTFM_BASE}?method=user.getrecenttracks&user=${LASTFM_USERNAME}&api_key=${LASTFM_API_KEY}&format=json&limit=1`;
-    const response = await fetch(url);
-    const data = await response.json();
+    // Check currently playing song
+    const current = await getTrack("playing-now");
 
-    const tracks = data?.recenttracks?.track;
-    if (!tracks || tracks.length === 0) {
-      return res.status(200).json({ isPlaying: false, configured: true });
+    // Fall back to most recently played song
+    const track = current ?? await getTrack("listens?count=1");
+
+    res.setHeader(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=15"
+    );
+
+    if (!track) {
+      return res.status(200).json({
+        isPlaying: false,
+        configured: true,
+      });
     }
 
-    const track = Array.isArray(tracks) ? tracks[0] : tracks;
-    const isPlaying = track?.["@attr"]?.nowplaying === "true";
+    const info = track.additional_info ?? {};
+    const mapping = track.mbid_mapping ?? {};
 
-    // Pick largest album art image
-    const images = track?.image ?? [];
-    const albumArt =
-      images.find((i) => i.size === "large")?.["#text"] ||
-      images.find((i) => i.size === "medium")?.["#text"] ||
-      null;
+    // Album artwork
+    const releaseId =
+      mapping.caa_release_mbid ||
+      info.release_mbid ||
+      mapping.release_mbid;
+
+    const albumArt = releaseId
+      ? `https://coverartarchive.org/release/${encodeURIComponent(releaseId)}/front-250`
+      : null;
+
+    // Song URL
+    const recordingId =
+      mapping.recording_mbid || info.recording_mbid;
+
+    const songUrl =
+      typeof info.origin_url === "string" &&
+      info.origin_url.startsWith("https://")
+        ? info.origin_url
+        : recordingId
+          ? `https://musicbrainz.org/recording/${encodeURIComponent(recordingId)}`
+          : `https://listenbrainz.org/user/${user}/`;
 
     return res.status(200).json({
-      isPlaying,
+      isPlaying: Boolean(current),
       configured: true,
-      title: track?.name ?? "Unknown Track",
-      artist: track?.artist?.["#text"] ?? "Unknown Artist",
-      album: track?.album?.["#text"] ?? "",
-      albumArt: albumArt || null,
-      songUrl: track?.url ?? null,
+      title: track.track_name ?? "Unknown Track",
+      artist: track.artist_name ?? "Unknown Artist",
+      album: track.release_name ?? "",
+      albumArt,
+      songUrl,
     });
-  } catch (err) {
-    console.error("Last.fm API error:", err);
-    return res.status(200).json({ isPlaying: false, configured: false });
+
+  } catch (error) {
+    console.error("ListenBrainz error:", error.message);
+
+    return res.status(502).json({
+      isPlaying: false,
+      configured: true,
+      error: true,
+    });
   }
 }
